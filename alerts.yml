@@ -1,0 +1,17 @@
+groups:
+  - name: verification
+    rules:
+      - alert: VerificationApiUnavailable
+        expr: up{job="credit-verification"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: Verification API is not responding to scrapes
+      - alert: HighErrorRate
+        expr: sum(rate(http_server_requests_seconds_count{job="credit-verification",status=~"5.."}[5m])) / clamp_min(sum(rate(http_server_requests_seconds_count{job="credit-verification"}[5m])), 0.001) > 0.01
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Server error ratio exceeds 1 percent
