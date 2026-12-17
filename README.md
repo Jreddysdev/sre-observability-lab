@@ -1,7 +1,40 @@
 # SRE Observability Lab
 
-Personal reliability engineering lab for the credit verification API. Initial scope: Prometheus metrics, Grafana dashboards and alert rules, followed by OpenTelemetry, synthetic load and incident exercises.
+Local reliability engineering lab for the [Credit Verification Platform](https://github.com/Jreddysdev/credit-verification-platform). Prometheus collects authenticated application metrics, Grafana displays service indicators, Alertmanager groups local alerts, and an OpenTelemetry Collector forwards HTTP traces to Jaeger.
 
-Target SLO: 99.9% successful HTTP requests over 30 days. This is a design target, not measured availability. Track latency separately and document simulated incident findings.
+## Run locally
+Clone both repositories into sibling directories. In the application directory, export a disposable POSTGRES_PASSWORD and a random JWT_SECRET (at least 32 bytes). Start the application with the stable Compose project name and tracing enabled:
 
-Status: initial configuration; local integration validation pending.
+```bash
+export TRACE_SAMPLE_RATE=1.0
+export OTLP_TRACING_ENDPOINT=http://collector:4318/v1/traces
+docker compose -p verification --profile fullstack up -d --build
+```
+
+In the same shell, change into the SRE repository. Generate a short-lived MONITOR token with the same JWT_SECRET:
+
+```bash
+mkdir -p secrets
+umask 077
+python3 ../credit-verification-platform/scripts/dev-token.py MONITOR > secrets/monitor.jwt
+chmod 755 secrets
+chmod 644 secrets/monitor.jwt
+export GRAFANA_ADMIN_PASSWORD=$(openssl rand -hex 24)
+docker compose up -d
+```
+
+The token is a local disposable credential, mounted read-only and readable by the Prometheus container user. Keep the directory on a trusted local machine; never commit it. Rotate the token before its 15-minute expiry, by writing a temporary file in secrets and renaming it over monitor.jwt. Prometheus reads the credentials file for requests. Production should use a dedicated rotating workload identity and TLS.
+
+Open Prometheus at http://127.0.0.1:9090, Grafana at http://127.0.0.1:3000 (admin and the configured password), Alertmanager at http://127.0.0.1:9093 and Jaeger at http://127.0.0.1:16686. Generate authenticated business traffic using the application dashboard or its k6 script. Tracing sampling is 100% only for this exercise; default application sampling is zero.
+
+## SLI and SLO definitions
+- Availability SLI: 2xx responses divided by 2xx plus 5xx responses on verification routes. 4xx responses, including expected authentication and conflict responses, are excluded. This is a server-side request SLI, not a complete user journey measure.
+- Availability SLO: 99.9% over a rolling 30 days. Error budget = 0.1% of eligible requests; remaining ratio = 1 - observed 5xx ratio / 0.001. Negative means exceeded budget. Missing traffic is not a successful SLI; a short lab run cannot demonstrate 30-day compliance.
+- Latency indicator: histogram-derived p95 over 5 minutes, target below 500 ms. This is a lab target, not a separate percentile-based availability guarantee.
+- Fast burn: 5m and 1h error ratios above 14.4 times the budget. Scrape failure and sustained high latency are separate alerts. Alertmanager has a local receiver only; no external pages are sent.
+
+## Controlled incident exercise
+With the application running, stop its API container using docker compose -p verification --profile fullstack stop api from the application repository. After two minutes plus evaluation delay, inspect the scrape alert in Prometheus and Alertmanager. Restart the API, confirm successful scrapes and perform a synthetic authenticated request. Record actual timestamps and observations using the runbooks. A separate exercise is allowing the monitoring token to expire and diagnosing a 401 scrape failure without treating it as a confirmed application outage.
+
+## Validation
+CI checks Prometheus configuration, rule tests, collector configuration, Compose and dashboard JSON. Runtime scraping, trace ingestion, Grafana rendering and incident exercises require separate live validation. No AWS resources are created. Stop the monitoring stack before stopping the application network.
