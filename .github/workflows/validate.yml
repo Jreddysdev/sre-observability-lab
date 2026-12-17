@@ -1,0 +1,26 @@
+name: Observability validation
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Prometheus and rules
+        run: |
+          mkdir -p secrets
+          printf 'ci-placeholder\n' > secrets/monitor.jwt
+          docker run --rm --entrypoint /bin/promtool -v "$PWD:/work:ro" -v "$PWD/secrets:/run/monitor:ro" -w /work prom/prometheus:v3.5.0 check config prometheus.yml
+          docker run --rm --entrypoint /bin/promtool -v "$PWD:/work:ro" -w /work prom/prometheus:v3.5.0 test rules rules.test.yml
+      - name: Validate collector
+        run: docker run --rm -v "$PWD/otel-collector.yml:/config.yml:ro" otel/opentelemetry-collector:0.131.0 validate --config=/config.yml
+      - name: Validate Compose and dashboard JSON
+        env:
+          GRAFANA_ADMIN_PASSWORD: ci-only-placeholder
+        run: |
+          docker compose config --quiet
+          python3 -m json.tool grafana/dashboards/verification.json >/dev/null
