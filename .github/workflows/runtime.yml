@@ -1,0 +1,61 @@
+name: Observability runtime
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      APP_DIR: ${{ github.workspace }}/application
+      TRACE_SAMPLE_RATE: "1.0"
+      OTLP_TRACING_ENDPOINT: http://collector:4318/v1/traces
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: observability
+      - uses: actions/checkout@v4
+        with:
+          repository: Jreddysdev/credit-verification-platform
+          ref: dc6b53e7bb75a220c25933a0ddd680a2b3f5b1c9
+          path: application
+      - name: Generate disposable credentials
+        run: |
+          for name in POSTGRES_PASSWORD JWT_SECRET GRAFANA_ADMIN_PASSWORD; do
+            value=$(openssl rand -hex 32)
+            echo "::add-mask::$value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
+      - name: Start application network and containers
+        working-directory: application
+        run: docker compose -p verification --profile fullstack up -d --build
+      - name: Start monitoring services
+        working-directory: observability
+        run: |
+          mkdir -p secrets
+          python3 ../application/scripts/dev-token.py MONITOR > secrets/monitor.jwt
+          chmod 644 secrets/monitor.jwt
+          docker compose -p observability up -d
+      - name: Verify telemetry and measure controlled incident
+        working-directory: observability
+        run: python3 scripts/runtime-check.py
+      - name: Collect non-secret diagnostics
+        if: always()
+        run: |
+          (cd observability && docker compose -p observability ps > runtime-containers.txt)
+          (cd application && docker compose -p verification --profile fullstack ps >> ../observability/runtime-containers.txt)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: observability-runtime-results
+          path: |
+            observability/runtime-results.json
+            observability/runtime-containers.txt
+      - name: Tear down disposable environment
+        if: always()
+        run: |
+          (cd observability && docker compose -p observability down -v)
+          (cd application && docker compose -p verification --profile fullstack down -v)
