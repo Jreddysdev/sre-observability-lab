@@ -1,0 +1,32 @@
+rule_files:
+  - slo.yml
+  - alerts.yml
+evaluation_interval: 15s
+tests:
+  - interval: 15s
+    input_series:
+      - series: 'up{job="credit-verification",instance="api:8080"}'
+        values: '0+0x12'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: VerificationApiUnavailable
+        exp_alerts:
+          - exp_labels:
+              job: credit-verification
+              instance: api:8080
+              severity: critical
+            exp_annotations:
+              summary: Verification API scrape failed
+              runbook: runbooks/api-unavailable.md
+  - interval: 15s
+    input_series:
+      - series: 'http_server_requests_seconds_count{job="credit-verification",uri="/api/verifications",status="200"}'
+        values: '0+99x240'
+      - series: 'http_server_requests_seconds_count{job="credit-verification",uri="/api/verifications",status="500"}'
+        values: '0+1x240'
+    promql_expr_test:
+      - expr: verification:http_errors:ratio5m
+        eval_time: 1h
+        exp_samples:
+          - labels: verification:http_errors:ratio5m
+            value: 0.01
