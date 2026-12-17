@@ -38,3 +38,6 @@ With the application running, stop its API container using docker compose -p ver
 
 ## Validation
 CI checks Prometheus configuration, rule tests, collector configuration, Compose and dashboard JSON. Runtime scraping, trace ingestion, Grafana rendering and incident exercises require separate live validation. No AWS resources are created. Stop the monitoring stack before stopping the application network.
+
+## Automated runtime incident evidence
+The Observability runtime workflow checks out the application at a fixed commit and starts both stacks on a disposable GitHub runner. It verifies 401/403/200 metrics authorization, a successful authenticated scrape, provisioned Grafana dashboard, a trace correlated by explicit trace ID in Jaeger, request SLI and latency data, then stops and restarts the API. It captures UTC timestamps and monotonic elapsed seconds from stop request to scrape failure, firing alert and Alertmanager receipt, and from restart request to business recovery and alert resolution. The JSON artifact and workflow logs are the evidence; results are not claimed until observed. These timings include polling and command overhead and are not production MTTD/MTTR statistics. No AWS resources are involved.
