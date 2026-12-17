@@ -2,6 +2,10 @@
 
 Local reliability engineering lab for the [Credit Verification Platform](https://github.com/Jreddysdev/credit-verification-platform). Prometheus collects authenticated application metrics, Grafana displays service indicators, Alertmanager groups local alerts, and an OpenTelemetry Collector forwards HTTP traces to Jaeger.
 
+## Evidence at a glance
+
+Two controlled API outage exercises passed 13 checks each. Mean scrape detection: 4.61 s; mean alert firing: 131.71 s; mean business recovery after restart: 7.86 s. See the [incident postmortem](postmortems/2026-12-17-controlled-api-outage.md). These are two lab observations, not production MTTD/MTTR.
+
 ## Run locally
 Clone both repositories into sibling directories. In the application directory, export a disposable POSTGRES_PASSWORD and a random JWT_SECRET (at least 32 bytes). Start the application with the stable Compose project name and tracing enabled:
 
@@ -37,7 +41,7 @@ Open Prometheus at http://127.0.0.1:9090, Grafana at http://127.0.0.1:3000 (admi
 With the application running, stop its API container using docker compose -p verification --profile fullstack stop api from the application repository. After two minutes plus evaluation delay, inspect the scrape alert in Prometheus and Alertmanager. Restart the API, confirm successful scrapes and perform a synthetic authenticated request. Record actual timestamps and observations using the runbooks. A separate exercise is allowing the monitoring token to expire and diagnosing a 401 scrape failure without treating it as a confirmed application outage.
 
 ## Validation
-CI checks Prometheus configuration, rule tests, collector configuration, Compose and dashboard JSON. Runtime scraping, trace ingestion, Grafana rendering and incident exercises require separate live validation. No AWS resources are created. Stop the monitoring stack before stopping the application network.
+CI checks Prometheus configuration, rule tests, collector configuration, Compose and dashboard JSON. Runtime scraping, trace ingestion, dashboard provisioning and controlled incidents passed the separate runtime workflow; full visual dashboard rendering is not verified. No AWS resources are created. Stop the monitoring stack before stopping the application network.
 
 ## Automated runtime incident evidence
 The Observability runtime workflow checks out the application at a fixed commit and starts both stacks on a disposable GitHub runner. It verifies 401/403/200 metrics authorization, a successful authenticated scrape, provisioned Grafana dashboard, a trace correlated by explicit trace ID in Jaeger, request SLI and latency data, then stops and restarts the API. It captures UTC timestamps and monotonic elapsed seconds from stop request to scrape failure, firing alert and Alertmanager receipt, and from restart request to business recovery and alert resolution. The JSON artifact and workflow logs are the evidence; results are not claimed until observed. These timings include polling and command overhead and are not production MTTD/MTTR statistics. No AWS resources are involved.
