@@ -1,0 +1,72 @@
+{
+  "application_commit": "dc6b53e7bb75a220c25933a0ddd680a2b3f5b1c9",
+  "checks": {
+    "api_healthy": {
+      "passed": true,
+      "at": "2026-12-17T06:55:08.525043+00:00"
+    },
+    "metrics_role_isolation": {
+      "passed": true,
+      "anonymous": 401,
+      "writer": 403,
+      "monitor": 200
+    },
+    "authenticated_scrape": {
+      "passed": true,
+      "at": "2026-12-17T06:55:14.675195+00:00"
+    },
+    "grafana_dashboard": {
+      "passed": true,
+      "at": "2026-12-17T06:55:14.709904+00:00"
+    },
+    "jaeger_trace": {
+      "passed": true,
+      "at": "2026-12-17T06:55:16.796339+00:00"
+    },
+    "request_sli": {
+      "passed": true,
+      "at": "2026-12-17T06:55:52.912249+00:00"
+    },
+    "latency_histogram": {
+      "passed": true,
+      "at": "2026-12-17T06:55:52.913878+00:00"
+    },
+    "scrape_down": {
+      "passed": true,
+      "at": "2026-12-17T06:55:59.632649+00:00"
+    },
+    "alert_firing": {
+      "passed": true,
+      "at": "2026-12-17T06:58:07.729894+00:00"
+    },
+    "alertmanager_received": {
+      "passed": true,
+      "at": "2026-12-17T06:58:07.731869+00:00"
+    },
+    "business_recovered": {
+      "passed": true,
+      "at": "2026-12-17T06:58:14.696257+00:00"
+    },
+    "scrape_recovered": {
+      "passed": true,
+      "at": "2026-12-17T06:58:28.710511+00:00"
+    },
+    "alert_resolved": {
+      "passed": true,
+      "at": "2026-12-17T06:58:36.717531+00:00"
+    }
+  },
+  "incident": {
+    "stop_requested_at": "2026-12-17T06:55:52.915366+00:00",
+    "stop_completed_at": "2026-12-17T06:55:53.626649+00:00",
+    "scrape_detection_seconds": 6.72,
+    "alert_detection_seconds": 134.82,
+    "alert_delivery_seconds": 134.82,
+    "restart_requested_at": "2026-12-17T06:58:07.732309+00:00",
+    "business_recovery_seconds": 6.97,
+    "alert_recovery_seconds": 28.99,
+    "exercise_elapsed_seconds": 163.8
+  },
+  "trace_id": "550de5b0d1d14193a2e4ed019570e1e4",
+  "status": "passed"
+}
